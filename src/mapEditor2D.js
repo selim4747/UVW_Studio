@@ -1,0 +1,251 @@
+export class MapEditor2D {
+  constructor(canvas, state, onChange) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.state = state;
+    this.onChange = onChange;
+
+    this.tool = 'road'; // 'road' | 'building' | 'erase'
+    this.worldSize = 80; // -40 .. +40 metre
+    this.dragStart = null;
+    this.dragCurrent = null;
+
+    this._bindEvents();
+    this.resize();
+  }
+
+  setTool(tool) {
+    this.tool = tool;
+    this.dragStart = null;
+    this.dragCurrent = null;
+    this.render();
+  }
+
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (rect.width === 0 || rect.height === 0) return;
+    this.canvas.width = Math.floor(rect.width * dpr);
+    this.canvas.height = Math.floor(rect.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.width = rect.width;
+    this.height = rect.height;
+    this.scale = Math.min(this.width, this.height) / this.worldSize;
+    this.originX = this.width / 2;
+    this.originY = this.height / 2;
+    this.render();
+  }
+
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const wx = Math.round((sx - this.originX) / this.scale);
+    const wz = Math.round((sy - this.originY) / this.scale);
+    const half = this.worldSize / 2 - 2;
+    return {
+      x: Math.max(-half, Math.min(half, wx)),
+      z: Math.max(-half, Math.min(half, wz))
+    };
+  }
+
+  worldToScreen(wx, wz) {
+    return {
+      x: this.originX + wx * this.scale,
+      y: this.originY + wz * this.scale
+    };
+  }
+
+  _bindEvents() {
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.canvas.setPointerCapture(e.pointerId);
+      const pt = this.screenToWorld(e.clientX, e.clientY);
+
+      if (this.tool === 'road') {
+        this.state.mapData.roadPoints.push({ x: pt.x, z: pt.z });
+        this.onChange('Yol noktası eklendi');
+        this.render();
+      } else if (this.tool === 'building') {
+        this.dragStart = pt;
+        this.dragCurrent = pt;
+        this.render();
+      } else if (this.tool === 'erase') {
+        this._eraseAt(pt);
+      }
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.tool === 'building' && this.dragStart) {
+        this.dragCurrent = this.screenToWorld(e.clientX, e.clientY);
+        this.render();
+      }
+    });
+
+    const finishDrag = () => {
+      if (this.tool === 'building' && this.dragStart && this.dragCurrent) {
+        const minX = Math.min(this.dragStart.x, this.dragCurrent.x);
+        const minZ = Math.min(this.dragStart.z, this.dragCurrent.z);
+        const w = Math.max(4, Math.abs(this.dragCurrent.x - this.dragStart.x));
+        const d = Math.max(4, Math.abs(this.dragCurrent.z - this.dragStart.z));
+        // Tek dokunusla varsayilan 7x7 bina yerlestir
+        const finalW = Math.abs(this.dragCurrent.x - this.dragStart.x) < 2 ? 7 : w;
+        const finalD = Math.abs(this.dragCurrent.z - this.dragStart.z) < 2 ? 7 : d;
+        const finalX = Math.abs(this.dragCurrent.x - this.dragStart.x) < 2 ? this.dragStart.x - 3.5 : minX;
+        const finalZ = Math.abs(this.dragCurrent.z - this.dragStart.z) < 2 ? this.dragStart.z - 3.5 : minZ;
+
+        this.state.mapData.buildings.push({
+          id: 'b_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          x: finalX,
+          z: finalZ,
+          w: finalW,
+          d: finalD,
+          h: this.state.buildingHeight
+        });
+        this.dragStart = null;
+        this.dragCurrent = null;
+        this.onChange('Bina eklendi');
+        this.render();
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', finishDrag);
+    this.canvas.addEventListener('pointercancel', finishDrag);
+  }
+
+  _eraseAt(pt) {
+    const { buildings, roadPoints } = this.state.mapData;
+
+    // Once bina kontrolu
+    for (let i = buildings.length - 1; i >= 0; i--) {
+      const b = buildings[i];
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.z >= b.z && pt.z <= b.z + b.d) {
+        buildings.splice(i, 1);
+        this.onChange('Bina silindi');
+        this.render();
+        return;
+      }
+    }
+
+    // Sonra en yakin yol noktasi
+    let nearestIdx = -1;
+    let nearestDist = 4.5;
+    roadPoints.forEach((rp, idx) => {
+      const dist = Math.hypot(rp.x - pt.x, rp.z - pt.z);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestIdx = idx;
+      }
+    });
+
+    if (nearestIdx !== -1) {
+      roadPoints.splice(nearestIdx, 1);
+      this.onChange('Yol noktası silindi');
+      this.render();
+    }
+  }
+
+  render() {
+    if (!this.width || !this.height) return;
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    // Izgara
+    const half = this.worldSize / 2;
+    ctx.lineWidth = 1;
+    for (let g = -half; g <= half; g += 4) {
+      const isAxis = g === 0;
+      ctx.strokeStyle = isAxis ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.05)';
+      const p1 = this.worldToScreen(g, -half);
+      const p2 = this.worldToScreen(g, half);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      const h1 = this.worldToScreen(-half, g);
+      const h2 = this.worldToScreen(half, g);
+      ctx.beginPath();
+      ctx.moveTo(h1.x, h1.y);
+      ctx.lineTo(h2.x, h2.y);
+      ctx.stroke();
+    }
+
+    // Binalar
+    for (const b of this.state.mapData.buildings) {
+      const topLeft = this.worldToScreen(b.x, b.z);
+      const sw = b.w * this.scale;
+      const sd = b.d * this.scale;
+
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(topLeft.x, topLeft.y, sw, sd);
+      ctx.strokeRect(topLeft.x, topLeft.y, sw, sd);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${b.h}m`, topLeft.x + sw / 2, topLeft.y + sd / 2);
+    }
+
+    // Suruklenen yeni bina onizlemesi
+    if (this.tool === 'building' && this.dragStart && this.dragCurrent) {
+      const minX = Math.min(this.dragStart.x, this.dragCurrent.x);
+      const minZ = Math.min(this.dragStart.z, this.dragCurrent.z);
+      const w = Math.max(4, Math.abs(this.dragCurrent.x - this.dragStart.x));
+      const d = Math.max(4, Math.abs(this.dragCurrent.z - this.dragStart.z));
+      const tl = this.worldToScreen(minX, minZ);
+
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(tl.x, tl.y, w * this.scale, d * this.scale);
+      ctx.strokeRect(tl.x, tl.y, w * this.scale, d * this.scale);
+      ctx.setLineDash([]);
+    }
+
+    // Yol cizgisi ve noktalari
+    const pts = this.state.mapData.roadPoints;
+    if (pts.length >= 2) {
+      // Asfalt genisligi
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.95)';
+      ctx.lineWidth = Math.max(8, this.state.mapData.streetWidth * this.scale);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const sp = this.worldToScreen(p.x, p.z);
+        if (idx === 0) ctx.moveTo(sp.x, sp.y);
+        else ctx.lineTo(sp.x, sp.y);
+      });
+      ctx.stroke();
+
+      // Orta serit cizgisi
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Yol dugumleri
+    pts.forEach((p, idx) => {
+      const sp = this.worldToScreen(p.x, p.z);
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = idx === 0 ? '#22c55e' : (idx === pts.length - 1 ? '#ef4444' : '#38bdf8');
+      ctx.fill();
+      ctx.strokeStyle = '#0b0e14';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0b0e14';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(idx + 1), sp.x, sp.y);
+    });
+  }
+}

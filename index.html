@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>EvrenGezer Studio v0.3</title>
+</head>
+<body>
+  <div id="app">
+    <!-- Ust Bar -->
+    <header id="topbar" class="hud-element">
+      <div class="brand">
+        <span class="dot"></span>
+        <span>EVRENGEZER</span>
+        <small>v0.3</small>
+      </div>
+      <div class="tabs">
+        <button id="tab-2d" class="tab-btn active">2D Harita</button>
+        <button id="tab-chars" class="tab-btn">Karakterler</button>
+        <button id="tab-story" class="tab-btn">Hikâye</button>
+        <button id="tab-3d" class="tab-btn">3D Yönetmen</button>
+      </div>
+      <div class="top-actions">
+        <button id="btn-ratio" class="icon-btn active" title="9:16 Dikey Çerçeve">9:16</button>
+      </div>
+    </header>
+
+    <!-- Ana Calisma Alani -->
+    <main id="workspace">
+      <!-- 2D Harita Editoru -->
+      <section id="view-2d" class="view active">
+        <canvas id="canvas-2d"></canvas>
+        <div class="floating-hint" id="hint-2d">Yol noktası eklemek için haritaya dokun.</div>
+
+        <div class="toolbar-bottom hud-element">
+          <div class="tool-row">
+            <button class="tool-btn active" data-tool="road">🛣️ Yol</button>
+            <button class="tool-btn" data-tool="building">🏢 Bina</button>
+            <button class="tool-btn" data-tool="erase">🗑️ Sil</button>
+            <button class="tool-btn secondary" id="btn-demo">🎲 Örnek</button>
+            <button class="tool-btn danger" id="btn-clear">🧹 Sıfırla</button>
+          </div>
+          <div class="sub-row" id="building-controls" style="display:none;">
+            <label for="bldg-height">Bina Yüksekliği: <strong id="bldg-height-val">12m</strong></label>
+            <input type="range" id="bldg-height" min="4" max="28" step="1" value="12" />
+          </div>
+          <div class="sub-row stats-row">
+            <span id="map-stats">Yol: 0 nokta • Bina: 0</span>
+            <button id="btn-go-3d" class="cta-small">3D Sokağa Geç →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Karakter Atolyesi -->
+      <section id="view-chars" class="view">
+        <div class="char-stage">
+          <canvas id="canvas-preview"></canvas>
+          <div id="char-preview-label" class="char-badge">✏️ Çalışma Karakteri</div>
+          <button id="btn-preview-mode" class="mini-btn char-mode-btn">🔄 Dönüyor</button>
+        </div>
+
+        <div class="char-panel">
+          <div id="char-info"></div>
+
+          <div class="char-row">
+            <button id="btn-dice" class="tool-btn">🎲 Yeni Fizik Zar At</button>
+            <button id="btn-lock-vary" class="tool-btn">🔒 Fiziği Kilitle &amp; Varyasyon Üret</button>
+          </div>
+
+          <div class="char-row">
+            <button id="btn-add-pool" class="tool-btn">➕ Havuza Ekle</button>
+            <button id="btn-vary-1" class="tool-btn">Varyasyon Bas +1</button>
+            <button id="btn-vary-5" class="tool-btn">+5</button>
+          </div>
+
+          <div class="char-pool-head">
+            <span id="pool-count">Havuz: 0/20</span>
+            <button id="btn-edit-draft" class="mini-btn" style="display:none;">✏️ Çalışma Karakteri</button>
+          </div>
+          <div id="char-pool" class="char-pool"></div>
+
+          <div id="char-selected-actions" class="char-row" style="display:none;">
+            <button id="btn-lead" class="tool-btn">⭐ Başrol</button>
+            <button id="btn-evren" class="tool-btn">🕵️ EvrenGezer</button>
+            <button id="btn-to-draft" class="tool-btn">✏️ Çalışmaya Al</button>
+            <button id="btn-del" class="tool-btn danger">🗑️ Sil</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hikaye: Kasaba Kurallari, Karakter Olaylari, Ayarlar -->
+      <section id="view-story" class="view">
+        <div id="story-root" class="story-panel"></div>
+      </section>
+
+      <!-- 3D Yonetmen Ekrani -->
+      <section id="view-3d" class="view">
+        <div id="stage-3d-wrapper">
+          <canvas id="canvas-3d"></canvas>
+          <div id="frame-916-overlay" class="frame-overlay active">
+            <div class="frame-box"></div>
+          </div>
+          <!-- Altyazi onizleme katmani (9:16 cerceveyle ayni kutu) -->
+          <div class="caption-layer">
+            <div id="caption-box" class="caption-box"><canvas id="canvas-caption"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Temiz Moddan Cikis Butonu -->
+        <button id="btn-exit-clean" class="exit-clean-btn" style="display:none;">✕ Arayüzü Göster</button>
+
+        <!-- Kayit Gostergesi -->
+        <div id="rec-badge" class="rec-badge" style="display:none;">● KAYIT <span id="rec-timer">00:00</span></div>
+
+        <!-- Alt Yonetmen Paneli -->
+        <div class="director-panel hud-element">
+          <!-- Zaman Cizelgesi -->
+          <div class="timeline-header">
+            <div class="playback-controls">
+              <button id="btn-play" class="play-btn">▶</button>
+              <button id="btn-rewind" class="mini-btn" title="Başa Sar">⏮</button>
+              <span id="time-display" class="time-code">00.0s / 60.0s</span>
+            </div>
+            <div class="export-controls">
+              <button id="btn-clean-mode" class="mini-btn" title="Ekran Kaydı İçin Arayüzü Gizle">👁️ Temiz</button>
+              <button id="btn-record" class="rec-btn" title="Videoyu Kaydet">⏺ Kaydet</button>
+            </div>
+          </div>
+
+          <div class="scrubber-wrap">
+            <div id="keyframe-markers" class="kf-markers"></div>
+            <input type="range" id="timeline-slider" min="0" max="60" step="0.1" value="0" />
+          </div>
+
+          <!-- Kamera Acilari -->
+          <div class="cam-modes">
+            <button class="cam-btn active" data-cam="drone">Drone</button>
+            <button class="cam-btn" data-cam="front">Ön Takip</button>
+            <button class="cam-btn" data-cam="shoulder">Omuz</button>
+            <button class="cam-btn" data-cam="corner">Sokak</button>
+            <button class="cam-btn" data-cam="low">Alt Açı</button>
+            <button class="cam-btn" data-cam="free">Serbest</button>
+          </div>
+
+          <!-- Keyframe Ekleme ve Listesi -->
+          <div class="kf-bar">
+            <button id="btn-add-kf" class="cta-small">+ Bu Saniyeye Açı Ekle</button>
+            <button id="btn-trans-toggle" class="mini-btn" title="Geçiş Tipi">Geçiş: Kesme</button>
+            <label class="toggle-inline">
+              <input type="checkbox" id="chk-use-kf" checked />
+              <span>Açı Planı</span>
+            </label>
+          </div>
+
+          <div id="kf-list" class="kf-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bildirim Toast -->
+    <div id="toast" class="toast"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
