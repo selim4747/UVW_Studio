@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>EvrenGezer Studio v0.1</title>
+  <title>EvrenGezer Studio v0.2</title>
 </head>
 <body>
   <div id="app">
@@ -12,10 +12,11 @@
       <div class="brand">
         <span class="dot"></span>
         <span>EVRENGEZER</span>
-        <small>v0.1</small>
+        <small>v0.2</small>
       </div>
       <div class="tabs">
         <button id="tab-2d" class="tab-btn active">2D Harita</button>
+        <button id="tab-chars" class="tab-btn">Karakterler</button>
         <button id="tab-3d" class="tab-btn">3D Yönetmen</button>
       </div>
       <div class="top-actions">
@@ -45,6 +46,43 @@
           <div class="sub-row stats-row">
             <span id="map-stats">Yol: 0 nokta • Bina: 0</span>
             <button id="btn-go-3d" class="cta-small">3D Sokağa Geç →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Karakter Atolyesi -->
+      <section id="view-chars" class="view">
+        <div class="char-stage">
+          <canvas id="canvas-preview"></canvas>
+          <div id="char-preview-label" class="char-badge">✏️ Çalışma Karakteri</div>
+          <button id="btn-preview-mode" class="mini-btn char-mode-btn">🔄 Dönüyor</button>
+        </div>
+
+        <div class="char-panel">
+          <div id="char-info"></div>
+
+          <div class="char-row">
+            <button id="btn-dice" class="tool-btn">🎲 Yeni Fizik Zar At</button>
+            <button id="btn-lock-vary" class="tool-btn">🔒 Fiziği Kilitle &amp; Varyasyon Üret</button>
+          </div>
+
+          <div class="char-row">
+            <button id="btn-add-pool" class="tool-btn">➕ Havuza Ekle</button>
+            <button id="btn-vary-1" class="tool-btn">Varyasyon Bas +1</button>
+            <button id="btn-vary-5" class="tool-btn">+5</button>
+          </div>
+
+          <div class="char-pool-head">
+            <span id="pool-count">Havuz: 0/20</span>
+            <button id="btn-edit-draft" class="mini-btn" style="display:none;">✏️ Çalışma Karakteri</button>
+          </div>
+          <div id="char-pool" class="char-pool"></div>
+
+          <div id="char-selected-actions" class="char-row" style="display:none;">
+            <button id="btn-lead" class="tool-btn">⭐ Başrol</button>
+            <button id="btn-evren" class="tool-btn">🕵️ EvrenGezer</button>
+            <button id="btn-to-draft" class="tool-btn">✏️ Çalışmaya Al</button>
+            <button id="btn-del" class="tool-btn danger">🗑️ Sil</button>
           </div>
         </div>
       </section>
