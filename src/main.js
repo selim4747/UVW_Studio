@@ -1,0 +1,402 @@
+import * as THREE from 'three';
+import './style.css';
+import {
+  CAM_LABELS,
+  createDemoKeyframes,
+  createDemoTown,
+  createInitialState,
+  saveState
+} from './state.js';
+import { MapEditor2D } from './mapEditor2D.js';
+import { WorldBuilder3D } from './worldBuilder3D.js';
+import { TownSimulation } from './simulation.js';
+import { CameraDirector } from './cameraDirector.js';
+import { VideoRecorder } from './recorder.js';
+
+const state = createInitialState();
+
+// DOM Elemanlari
+const tab2d = document.getElementById('tab-2d');
+const tab3d = document.getElementById('tab-3d');
+const view2d = document.getElementById('view-2d');
+const view3d = document.getElementById('view-3d');
+const btnRatio = document.getElementById('btn-ratio');
+const frameOverlay = document.getElementById('frame-916-overlay');
+const toastEl = document.getElementById('toast');
+
+const hint2d = document.getElementById('hint-2d');
+const mapStats = document.getElementById('map-stats');
+const bldgControls = document.getElementById('building-controls');
+const bldgHeightSlider = document.getElementById('bldg-height');
+const bldgHeightVal = document.getElementById('bldg-height-val');
+
+const btnPlay = document.getElementById('btn-play');
+const btnRewind = document.getElementById('btn-rewind');
+const timeDisplay = document.getElementById('time-display');
+const timelineSlider = document.getElementById('timeline-slider');
+const kfMarkers = document.getElementById('keyframe-markers');
+const kfList = document.getElementById('kf-list');
+const btnAddKf = document.getElementById('btn-add-kf');
+const btnTransToggle = document.getElementById('btn-trans-toggle');
+const chkUseKf = document.getElementById('chk-use-kf');
+const btnCleanMode = document.getElementById('btn-clean-mode');
+const btnExitClean = document.getElementById('btn-exit-clean');
+const btnRecord = document.getElementById('btn-record');
+const recBadge = document.getElementById('rec-badge');
+const recTimer = document.getElementById('rec-timer');
+
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+}
+
+// 3D Kurulum
+const canvas3d = document.getElementById('canvas-3d');
+const renderer = new THREE.WebGLRenderer({
+  canvas: canvas3d,
+  antialias: true,
+  preserveDrawingBuffer: true
+});
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, 1, 0.2, 250);
+const worldBuilder = new WorldBuilder3D(scene);
+const simulation = new TownSimulation(scene);
+const director = new CameraDirector(camera, canvas3d);
+const recorder = new VideoRecorder(canvas3d, showToast);
+
+let worldDirty = true;
+
+function syncWorld3D() {
+  worldBuilder.rebuild(state.mapData);
+  simulation.rebuildPath(state.mapData);
+  worldDirty = false;
+}
+
+function updateStats() {
+  const r = state.mapData.roadPoints.length;
+  const b = state.mapData.buildings.length;
+  mapStats.textContent = `Yol: ${r} nokta • Bina: ${b}`;
+}
+
+// 2D Harita Editoru
+const editor2D = new MapEditor2D(document.getElementById('canvas-2d'), state, (reason) => {
+  worldDirty = true;
+  updateStats();
+  saveState(state);
+  if (reason) showToast(reason);
+});
+updateStats();
+
+// 2D Arac Butonlari
+const toolHints = {
+  road: 'Yol noktası eklemek için haritaya dokun.',
+  building: 'Bina çizmek için parmağını sürükle (veya tek dokun).',
+  erase: 'Silmek istediğin binaya veya yol noktasına dokun.'
+};
+
+document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tool = btn.dataset.tool;
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    editor2D.setTool(tool);
+    hint2d.textContent = toolHints[tool];
+    bldgControls.style.display = tool === 'building' ? 'flex' : 'none';
+  });
+});
+
+bldgHeightSlider.addEventListener('input', () => {
+  state.buildingHeight = Number(bldgHeightSlider.value);
+  bldgHeightVal.textContent = `${state.buildingHeight}m`;
+});
+
+document.getElementById('btn-demo').addEventListener('click', () => {
+  state.mapData = createDemoTown();
+  state.keyframes = createDemoKeyframes();
+  worldDirty = true;
+  editor2D.render();
+  updateStats();
+  renderKeyframesUI();
+  saveState(state);
+  showToast('Örnek kasaba (T-01) yüklendi');
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  state.mapData = { streetWidth: 5.5, roadPoints: [], buildings: [] };
+  worldDirty = true;
+  editor2D.render();
+  updateStats();
+  saveState(state);
+  showToast('Harita temizlendi');
+});
+
+// Sekme Gecisleri
+function switchTab(mode) {
+  const is2D = mode === '2d';
+  tab2d.classList.toggle('active', is2D);
+  tab3d.classList.toggle('active', !is2D);
+  view2d.classList.toggle('active', is2D);
+  view3d.classList.toggle('active', !is2D);
+
+  if (is2D) {
+    state.isPlaying = false;
+    btnPlay.textContent = '▶';
+    requestAnimationFrame(() => editor2D.resize());
+  } else {
+    if (worldDirty) syncWorld3D();
+    requestAnimationFrame(() => resize3D());
+  }
+}
+
+tab2d.addEventListener('click', () => switchTab('2d'));
+tab3d.addEventListener('click', () => switchTab('3d'));
+document.getElementById('btn-go-3d').addEventListener('click', () => switchTab('3d'));
+
+// 9:16 Cerceve
+btnRatio.addEventListener('click', () => {
+  state.show916 = !state.show916;
+  btnRatio.classList.toggle('active', state.show916);
+  frameOverlay.classList.toggle('active', state.show916);
+});
+
+// 3D Boyutlandirma
+function resize3D() {
+  const wrap = document.getElementById('stage-3d-wrapper');
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  if (w === 0 || h === 0) return;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+
+window.addEventListener('resize', () => {
+  editor2D.resize();
+  resize3D();
+});
+
+// Oynatma & Zaman Cizelgesi
+function updateTimeUI() {
+  timeDisplay.textContent = `${state.currentTime.toFixed(1).padStart(4, '0')}s / ${state.duration.toFixed(1)}s`;
+  timelineSlider.value = String(state.currentTime);
+}
+
+btnPlay.addEventListener('click', () => {
+  state.isPlaying = !state.isPlaying;
+  btnPlay.textContent = state.isPlaying ? '⏸' : '▶';
+});
+
+btnRewind.addEventListener('click', () => {
+  state.currentTime = 0;
+  updateTimeUI();
+});
+
+timelineSlider.addEventListener('input', () => {
+  state.currentTime = Number(timelineSlider.value);
+  updateTimeUI();
+});
+
+// Kamera Modlari
+function highlightCamButton(mode) {
+  document.querySelectorAll('.cam-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cam === mode);
+  });
+}
+
+document.querySelectorAll('.cam-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.cam;
+    state.cameraMode = mode;
+    // Kullanici elle kamera sectiyse canli onizlemek icin keyframe kilidini gecici kapat
+    if (state.useKeyframes) {
+      state.useKeyframes = false;
+      chkUseKf.checked = false;
+    }
+    highlightCamButton(mode);
+    if (mode === 'free') {
+      showToast('Serbest mod: Sürükle/yakınlaştır, beğendiğin açıyı keyframe ekle!');
+    }
+  });
+});
+
+chkUseKf.addEventListener('change', () => {
+  state.useKeyframes = chkUseKf.checked;
+});
+
+btnTransToggle.addEventListener('click', () => {
+  state.transitionType = state.transitionType === 'cut' ? 'smooth' : 'cut';
+  btnTransToggle.textContent = state.transitionType === 'cut' ? 'Geçiş: Kesme' : 'Geçiş: Yumuşak';
+});
+
+// Keyframe Yonetimi
+function renderKeyframesUI() {
+  state.keyframes.sort((a, b) => a.time - b.time);
+  kfMarkers.innerHTML = '';
+  kfList.innerHTML = '';
+
+  state.keyframes.forEach((kf) => {
+    // Timeline uzerindeki elmas isaret
+    const dot = document.createElement('div');
+    dot.className = 'kf-dot';
+    dot.style.left = `${(kf.time / state.duration) * 100}%`;
+    kfMarkers.appendChild(dot);
+
+    // Alt chip
+    const chip = document.createElement('div');
+    chip.className = 'kf-chip';
+    const trIcon = kf.transition === 'smooth' ? '〰️' : '⚡';
+    chip.innerHTML = `<span>${kf.time.toFixed(1)}s • ${CAM_LABELS[kf.mode] || kf.mode} ${trIcon}</span>`;
+
+    chip.addEventListener('click', () => {
+      state.currentTime = kf.time;
+      state.useKeyframes = true;
+      chkUseKf.checked = true;
+      updateTimeUI();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.keyframes = state.keyframes.filter((x) => x.id !== kf.id);
+      renderKeyframesUI();
+      saveState(state);
+    });
+
+    chip.appendChild(delBtn);
+    kfList.appendChild(chip);
+  });
+}
+
+btnAddKf.addEventListener('click', () => {
+  const t = Number(state.currentTime.toFixed(1));
+  const existingIdx = state.keyframes.findIndex((k) => Math.abs(k.time - t) < 0.25);
+
+  let customPos = null;
+  let customTarget = null;
+  if (state.cameraMode === 'free') {
+    const cap = director.captureCurrentCustom();
+    customPos = cap.customPos;
+    customTarget = cap.customTarget;
+  }
+
+  const newKf = {
+    id: 'kf_' + Date.now(),
+    time: t,
+    mode: state.cameraMode,
+    transition: state.transitionType,
+    customPos,
+    customTarget
+  };
+
+  if (existingIdx !== -1) {
+    state.keyframes[existingIdx] = newKf;
+  } else {
+    state.keyframes.push(newKf);
+  }
+
+  state.useKeyframes = true;
+  chkUseKf.checked = true;
+  renderKeyframesUI();
+  saveState(state);
+  showToast(`${t}s için "${CAM_LABELS[state.cameraMode]}" açısı kilitlendi`);
+});
+
+// Temiz Ekran Kaydi Modu
+btnCleanMode.addEventListener('click', () => {
+  document.body.classList.add('clean-mode');
+  btnExitClean.style.display = 'block';
+  state.useKeyframes = true;
+  chkUseKf.checked = true;
+  state.currentTime = 0;
+  state.isPlaying = true;
+  btnPlay.textContent = '⏸';
+  requestAnimationFrame(() => resize3D());
+});
+
+btnExitClean.addEventListener('click', () => {
+  document.body.classList.remove('clean-mode');
+  btnExitClean.style.display = 'none';
+  requestAnimationFrame(() => resize3D());
+});
+
+// Dahili Video Kaydi
+let recStartTime = 0;
+btnRecord.addEventListener('click', () => {
+  if (!recorder.isRecording) {
+    state.useKeyframes = true;
+    chkUseKf.checked = true;
+    state.currentTime = 0;
+    state.isPlaying = true;
+    btnPlay.textContent = '⏸';
+
+    if (recorder.start()) {
+      recStartTime = performance.now();
+      btnRecord.classList.add('recording');
+      btnRecord.textContent = '⏹ Durdur';
+      recBadge.style.display = 'block';
+      showToast('Kayıt başladı! Durdurmak için tekrar bas.');
+    }
+  } else {
+    recorder.stop();
+    state.isPlaying = false;
+    btnPlay.textContent = '▶';
+    btnRecord.classList.remove('recording');
+    btnRecord.textContent = '⏺ Kaydet';
+    recBadge.style.display = 'none';
+  }
+});
+
+// Ana Dongu
+renderKeyframesUI();
+syncWorld3D();
+updateTimeUI();
+
+let lastFrame = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!view3d.classList.contains('active')) return;
+
+  if (state.isPlaying) {
+    state.currentTime += dt;
+    if (state.currentTime >= state.duration) {
+      state.currentTime = 0;
+      if (recorder.isRecording) {
+        recorder.stop();
+        state.isPlaying = false;
+        btnPlay.textContent = '▶';
+        btnRecord.classList.remove('recording');
+        btnRecord.textContent = '⏺ Kaydet';
+        recBadge.style.display = 'none';
+      }
+    }
+    updateTimeUI();
+  }
+
+  if (recorder.isRecording) {
+    const sec = Math.floor((now - recStartTime) / 1000);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    recTimer.textContent = `${mm}:${ss}`;
+  }
+
+  const leadPose = simulation.evaluateAt(state.currentTime);
+  const { activeMode } = director.update(state, leadPose);
+  if (state.useKeyframes) {
+    highlightCamButton(activeMode);
+  }
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
