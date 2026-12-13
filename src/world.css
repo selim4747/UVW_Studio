@@ -1,0 +1,162 @@
+/* EvrenGezer Studio v0.5/v0.6 - bina tipi / obje / rota / karakter tipi secicileri (style.css'e ek) */
+
+/* 2D arac cubugu: 6 buton dar ekrana sigmazsa alt satira gecer */
+.tool-row {
+  flex-wrap: wrap;
+}
+
+.tool-row .tool-btn {
+  flex: 1 1 auto;
+}
+
+.type-chips {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.type-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.type-chip {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.type-chip.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* v0.6: 2D alt panel secenekleri tek satirda kaydirilmaz; dikey olarak alt satirlara dizilir (panel uzar) */
+#building-type-chips,
+#prop-type-chips,
+#route-chips,
+#archetype-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* Cok uzarsa panel kendi icinde kaydirilir; harita en az yarim ekran kalir */
+.toolbar-bottom {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.route-row {
+  align-items: flex-start;
+}
+
+/* v0.6: Karakter sahne kontrolu paneli (Karakterler sekmesi) */
+.char-control {
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.ctl-title {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.ctl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ctl-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ctl-inline select {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 6px;
+  font-size: 12.5px;
+}
+
+.ctl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctl-label {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ctl-value {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 48px;
+  text-align: right;
+}
+
+.char-control input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.char-control .st-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.char-control input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
+.char-control .tool-btn {
+  flex: 1 1 auto;
+}
+
+/* v0.6: 3D panelde kamera hedefi secicisi */
+.kf-target {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px;
+  font-size: 12px;
+}
+
+/* v0.8: Hikaye panelindeki kaydiricilar */
+.story-panel input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
