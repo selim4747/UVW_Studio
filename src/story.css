@@ -1,0 +1,152 @@
+/* EvrenGezer Studio v0.3 - Hikaye sekmesi + altyazi katmani (style.css'e ek) */
+
+/* 4 sekme 360px'e sigsin */
+.tabs .tab-btn {
+  padding: 6px 6px;
+  font-size: 11px;
+}
+
+@media (max-width: 420px) {
+  .brand {
+    display: none;
+  }
+}
+
+/* Hikaye paneli */
+.story-panel {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--panel);
+  padding: 10px 10px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.st-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.st-hint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.st-empty {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px 2px;
+}
+
+.st-card {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.st-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.st-label {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.story-panel input[type='number'],
+.story-panel select,
+.story-panel textarea {
+  width: 100%;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  user-select: text;
+}
+
+.story-panel textarea {
+  resize: none;
+  line-height: 1.35;
+}
+
+.story-panel input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.st-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.st-actions .mini-btn {
+  padding: 8px 9px;
+}
+
+.st-del {
+  color: #f87171;
+}
+
+.st-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* 3D sahnede altyazi onizleme katmani (9:16 cerceve ile ayni kutu; boyutu main.js ayarlar) */
+.caption-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.caption-box {
+  position: relative;
+  width: 50%;
+  height: 92%;
+}
+
+#canvas-caption {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}

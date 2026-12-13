@@ -1,0 +1,43 @@
+/* EvrenGezer Studio v0.5 - bina tipi / obje / karakter tipi secicileri (style.css'e ek) */
+
+/* 2D arac cubugu: 6 buton dar ekrana sigmazsa alt satira gecer */
+.tool-row {
+  flex-wrap: wrap;
+}
+
+.tool-row .tool-btn {
+  flex: 1 1 auto;
+}
+
+.type-chips {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.type-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.type-chip {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.type-chip.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--accent);
+  color: #fff;
+}
