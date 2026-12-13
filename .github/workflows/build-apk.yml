@@ -1,0 +1,67 @@
+name: Build EvrenGezer Studio APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+# GitHub Releases'e dosya yukleyebilmek icin yazma izni gerekir
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu Cek
+        uses: actions/checkout@v4
+
+      - name: Node.js 20 Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Bagimliliklari Kur ve Web Build Al
+        run: |
+          npm install
+          npm run build
+
+      - name: Capacitor Android Projesini Hazirla
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Debug APK Derle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK Dosyasini Yeniden Adlandir
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk evrengezer-studio-v0.6-build-${{ github.run_number }}.apk
+
+      - name: APK Dosyasini Artifact Olarak Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: evrengezer-studio-v0.6-apk
+          path: evrengezer-studio-v0.6-build-${{ github.run_number }}.apk
+
+      - name: GitHub Release Olustur (telefondan indirmek icin)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: EvrenGezer Studio v0.6 (build ${{ github.run_number }})
+          body: |
+            EvrenGezer Studio v0.6 - Karakter Kontrolu, Kendi Rotalari ve Kamera Devri
+            Telefondan indirmek icin asagidaki Assets bolumundeki .apk dosyasina dokun.
+          files: evrengezer-studio-v0.6-build-${{ github.run_number }}.apk
+          make_latest: true
