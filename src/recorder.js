@@ -30,6 +30,11 @@ export class VideoRecorder {
     this.mediaRecorder = null;
     this.chunks = [];
     this.isRecording = false;
+    this.onStop = null;
+    this.nativeFileName = null;
+    this.nativeWriteQueue = Promise.resolve();
+    this.nativeWriteError = null;
+    this.nativeFileCreated = false;
 
     this.comp = document.createElement('canvas'); // DOM'a eklenmez (gizli)
     this.cctx = this.comp.getContext('2d');
@@ -61,6 +66,10 @@ export class VideoRecorder {
 
   setAudioProvider(fn) {
     this.audioProvider = fn;
+  }
+
+  setOnStop(fn) {
+    this.onStop = fn;
   }
 
   _sizeComposite() {
@@ -132,22 +141,48 @@ export class VideoRecorder {
       const stream = this.comp.captureStream(30);
       if (audioStream) audioStream.getAudioTracks().forEach((track) => stream.addTrack(track));
       this.chunks = [];
+      const native = Capacitor.isNativePlatform();
+      this.nativeFileName = null;
+      this.nativeWriteQueue = Promise.resolve();
+      this.nativeWriteError = null;
+      this.nativeFileCreated = false;
       this.mediaRecorder = mimeType
         ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: res.bitrate })
         : new MediaRecorder(stream);
+      const actualType = this.mediaRecorder.mimeType || mimeType || 'video/webm';
+      const ext = actualType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+      if (native) this.nativeFileName = `evrengezer_${Date.now()}.${ext}`;
 
       this.mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) this.chunks.push(e.data);
+        if (!e.data || e.data.size === 0) return;
+        if (native) this._queueNativeChunk(e.data);
+        else this.chunks.push(e.data);
       };
 
       this.mediaRecorder.onstop = async () => {
-        const finalType = mimeType || 'video/webm';
-        const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
-        const blob = new Blob(this.chunks, { type: finalType });
-        await this._saveBlob(blob, ext);
+        this.isRecording = false;
+        if (this.onStop) this.onStop();
+        try {
+          if (native) {
+            await this.nativeWriteQueue;
+            if (this.nativeWriteError) throw this.nativeWriteError;
+            if (!this.nativeFileCreated) throw new Error('Kayıt dosyasına veri yazılamadı.');
+            this.onToast(`Video kaydedildi: Documents/${this.nativeFileName}`);
+          } else {
+            const blob = new Blob(this.chunks, { type: actualType });
+            if (!blob.size) throw new Error('Kayıt boş oluştu.');
+            await this._saveBlob(blob, ext);
+          }
+        } catch (err) {
+          console.error('Kayıt kaydetme hatası:', err);
+          this.onToast('Kayıt kaydedilemedi. Daha kısa veya düşük çözünürlüklü kayıt deneyin.');
+        } finally {
+          this.chunks = [];
+        }
       };
 
-      this.mediaRecorder.start(250);
+      // Android'de her bir saniyelik parça geldikçe dosyaya eklenir; tüm video bellekte tutulmaz.
+      this.mediaRecorder.start(1000);
       this.isRecording = true;
       return true;
     } catch (err) {
@@ -161,6 +196,25 @@ export class VideoRecorder {
     if (!this.isRecording || !this.mediaRecorder) return;
     this.isRecording = false;
     this.mediaRecorder.stop();
+  }
+
+  _queueNativeChunk(blob) {
+    this.nativeWriteQueue = this.nativeWriteQueue.then(async () => {
+      if (this.nativeWriteError) return;
+      try {
+        const data = await blobToBase64(blob);
+        if (!this.nativeFileCreated) {
+          await Filesystem.writeFile({ path: this.nativeFileName, data, directory: Directory.Documents });
+          this.nativeFileCreated = true;
+        } else {
+          await Filesystem.appendFile({ path: this.nativeFileName, data, directory: Directory.Documents });
+        }
+      } catch (err) {
+        this.nativeWriteError = err;
+        console.error('Parçalı video yazma hatası:', err);
+        if (this.mediaRecorder && this.mediaRecorder.state === 'recording') this.mediaRecorder.stop();
+      }
+    });
   }
 
   async _saveBlob(blob, ext) {
